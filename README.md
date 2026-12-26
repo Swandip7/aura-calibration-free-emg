@@ -156,46 +156,63 @@ with $\sigma_g=0.5$, $\sigma_m=0.15$, and $\mathbf{R}$ denoting the adjacency ma
 ```
 ### Algorithm 2: Live model, inference (Notebook 2)
 
-```
-Input : one window (n x 8), fixed L_pop, L_pop^d, members f1..f4
-Output: gesture label
+```text
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ Algorithm 2  Live model: inference (Notebook 2)
+────────────────────────────────────────────────────────────────────────────────
+ Require: one window X ∈ ℝⁿˣ⁸; fixed L_pop, L_popᵈ; members f₁, …, f₄
+ Ensure:  gesture label
 
- 1  X  <- resample to 328 samples ; subtract per-channel mean
- 2  C  <- band covariances of X ;  Cd <- normalised sub-window covariances of X
- 3  x_pop <- FEAT(C, L_pop) ;  x_d <- FEAT(Cd, L_pop^d)
- 4  l1 <- log f1(x_pop) ; l2 <- log f2(x_pop) ; l3 <- log f3(x_pop) ; l4 <- log f4(x_d)
- 5  l  <- (l1 + l2 + l3 + l4) / 4
- 6  return argmax_k l_k
+  1: X ← resample to 328 samples; subtract per-channel mean
+  2: C ← band covariances of X ;  Cᵈ ← normalised sub-window covariances of X
+  3: x_pop ← Φ(C, L_pop) ;  x_d ← Φ(Cᵈ, L_popᵈ)
+  4: ℓ₁ ← log f₁(x_pop) ;  ℓ₂ ← log f₂(x_pop) ;
+     ℓ₃ ← log f₃(x_pop) ;  ℓ₄ ← log f₄(x_d)
+  5: ℓ ← (ℓ₁ + ℓ₂ + ℓ₃ + ℓ₄) / 4
+  6: return argmaxₖ ℓₖ
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ```
+
 Nothing depends on any other window. Latency is about 8 ms on CPU.
 
 ### Algorithm 3: Leaderboard model (Notebook 1, per-file statistics)
 
-```
-Input : training windows with labels and recording ids ; test files {f}
-Output: label for every test window
+```text
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ Algorithm 3  Leaderboard model (Notebook 1, per-file statistics)
+────────────────────────────────────────────────────────────────────────────────
+ Require: training windows with labels and recording ids; test files {f}
+ Ensure:  label for every test window
 
- 1  for each window: compute band covariances C_i[b] and 14 IMU features z_i
- 2  training reference  L_p[b] <- mean over windows in recording p of log C_i[b]          (no labels)
- 3  test reference      L_f[b] <- mean over the windows of test file f of log C_i[b]      (unlabelled, per file)
- 4  x_i <- [ FEAT(C_i, L_ref), z_i ]                          # L_ref = L_p (train) or L_f (test)   -> 122 features
- 5  CNN : 14-channel input = 8 EMG channels whitened by the broadband covariance of the recording/file (own
-          statistics) + 6 scaled IMU channels ; random crops, channel-gain jitter,
-          random orthogonal rotation Q = exp(S - S^T) of the EMG channels ; 10 seeds, 3-crop test average
- 6  TabICL : 6000 random training rows as context ; Kumo Tabular large : 3000 rows as context ; no fine-tuning
- 7  l_i <- mean of the log-probabilities of CNN, TabICL, Kumo            # equal weights from nested hill-climbing
- 8  [variant B only] per-file soft refinement:
-        u_i <- 12 PCA axes of the standardised features of file f
-        q_i <- softmax(l_i)
-        repeat 3 times:
-            mu_k <- sum_i q_ik u_i / sum_i q_ik ;  Sigma <- shrunk weighted covariance of (u_i - mu_k)
-            q_i  <- softmax( l_i - (beta/2) (u_i - mu_k)^T Sigma^-1 (u_i - mu_k) ),  beta = 0.5
-        l_i <- log q_i
- 9  return argmax_k l_ik
+  1: for each window i: compute band covariances Cᵢ[b] and 14 IMU features zᵢ
+  2: Lₚ[b] ← mean_{i ∈ p} log Cᵢ[b]           ▷ training reference (no labels)
+  3: L_f[b] ← mean_{i ∈ f} log Cᵢ[b]          ▷ test reference (unlabelled, per file)
+  4: xᵢ ← [ Φ(Cᵢ, L_ref), zᵢ ]               ▷ 122 features
+         ▷ L_ref = Lₚ (train) or L_f (test)
+  5: CNN: 14-channel input = 8 EMG channels whitened by the broadband
+         covariance of the recording/file (own statistics) + 6 scaled
+         IMU channels; random crops, channel-gain jitter,
+         random orthogonal rotation Q = exp(S − Sᵀ) of the EMG channels;
+         10 seeds, 3-crop test average
+  6: TabICL: 6000 random training rows as context;
+     Kumo Tabular large: 3000 rows as context        ▷ no fine-tuning
+  7: ℓᵢ ← mean of the log-probabilities of CNN, TabICL, Kumo
+         ▷ equal weights from nested hill-climbing
+  8: [variant B only] per-file soft refinement:
+         uᵢ ← 12 PCA axes of the standardised features of file f
+         qᵢ ← softmax(ℓᵢ)
+         repeat 3 times
+             μₖ ← Σᵢ qᵢₖ uᵢ / Σᵢ qᵢₖ
+             Σ ← shrunk weighted covariance of (uᵢ − μₖ)
+             qᵢ ← softmax( ℓᵢ − (β/2) (uᵢ − μₖ)ᵀ Σ⁻¹ (uᵢ − μₖ) ),  β = 0.5
+         ℓᵢ ← log qᵢ
+  9: return argmaxₖ ℓᵢₖ
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ```
+
 Submitted file: `[A: blend only  /  B: with refinement]`. Participant-grouped 7-fold CV macro-F1: A = 0.758, B = 0.794.
-This model needs a whole test file, a GPU and internet access, so it could not be used in the live test.
 
+This model needs a whole test file, a GPU and internet access, so it could not be used in the live test.
 ## 5. Results
 
 ### Offline (participant-grouped 7-fold CV, 28 recordings, class-balanced macro-F1)
