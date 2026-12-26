@@ -120,9 +120,9 @@ with $\sigma_g=0.5$, $\sigma_m=0.15$, and $\mathbf{R}$ denoting the adjacency ma
 
 ### Algorithm 1. Training of the Live Model (Notebook 2)
 
-**Input:** Training windows $\{\mathbf{X}_i\}$, labels $y_i$, recording IDs $p(i)$; hyperparameters $\sigma_g,\sigma_m$.
+**Input:** Training windows $\{\mathbf{X}_i\}$, labels $\{y_i\}$, recording IDs $p(i)$; hyperparameters $\sigma_g,\sigma_m$.
 
-**Output:** References $\mathbf{L}_{\mathrm{pop}},\mathbf{L}_{\mathrm{pop}}^d$; four trained members $f_1,\ldots,f_4$.
+**Output:** References $\bar{\mathbf{L}}_{\mathrm{pop}},\bar{\mathbf{L}}_{\mathrm{pop}}^d$; four trained members $f_1,\ldots,f_4$.
 
 ---
 
@@ -130,29 +130,42 @@ with $\sigma_g=0.5$, $\sigma_m=0.15$, and $\mathbf{R}$ denoting the adjacency ma
 
 **2:** $\mathbf{C}_i^{(b)} \leftarrow$ shrinkage covariance of band $b$ over the whole window, $b=1,\ldots,3$.
 
-**3:** $\mathbf{C}_{i}^{d}[s][b] \leftarrow$ shrinkage covariance of temporal sub-window $s$, band $b$, $s=1,\ldots,3$.
+**3:** $\mathbf{C}_i^d[s][b] \leftarrow$ shrinkage covariance of temporal sub-window $s$, band $b$, $s=1,\ldots,3$.
 
-**4:** $\mathbf{C}_{i}^{d} \leftarrow \mathbf{C}_{i}^{d}/\sum_{s,b}\operatorname{tr}(\mathbf{C}_{i}^{d}[s][b])$.
+**4:** $\mathbf{C}_i^d \leftarrow \mathbf{C}_i^d \big/ \sum_{s,b}\operatorname{tr}(\mathbf{C}_i^d[s][b])$.
 
 **5:** **end for**
 
 **6:** **for** each recording $p$ **do**
 
-**7:** $\mathbf{L}_{p}^{(b)} \leftarrow$ mean over windows $i\in p$ of $\log \mathbf{C}_i^{(b)}$ (no labels).
+**7:** $\mathbf{L}_p^{(b)} \leftarrow$ mean over windows $i\in p$ of $\log(\mathbf{C}_i^{(b)})$ (no labels).
 
-**8:** $\mathbf{L}_{p}^{d} \leftarrow$ mean over windows $i\in p$ of $\log \mathbf{C}_i^{d}$.
+**8:** $\mathbf{L}_p^d \leftarrow$ mean over windows $i\in p$ of $\log(\mathbf{C}_i^d)$.
 
 **9:** **end for**
 
-**10:** $\mathbf{L}_{\mathrm{pop}}\leftarrow$ mean over $p$ of $\mathbf{L}_p$; $\quad \mathbf{L}_{\mathrm{pop}}^d\leftarrow$ mean over $p$ of $\mathbf{L}_p^d$ (fixed population references).
+**10:** $\mathbf{L}_{\mathrm{pop}} \leftarrow$ mean over $p$ of $\mathbf{L}_p$; $\quad \mathbf{L}_{\mathrm{pop}}^d \leftarrow$ mean over $p$ of $\mathbf{L}_p^d$ (fixed population references).
 
-**11:** **Define** $\operatorname{FEAT}(\mathbf{C},\mathbf{L})=\operatorname{vech}_{\sqrt{2}}\left(\log\left(e^{-\mathbf{L}/2}\mathbf{C}e^{-\mathbf{L}/2}\right)\right)$ for each band.
+**11:** **Define**
+
+$$
+\mathrm{FEAT}(\mathbf{C},\mathbf{L})
+=
+\mathrm{vech}_{\sqrt{2}}
+\left[
+\log\left(
+e^{-\mathbf{L}/2}\mathbf{C}e^{-\mathbf{L}/2}
+\right)
+\right]
+$$
+
+for each band.
 
 **12:** **Reference dropout:** every window is used with both references.
 
-**13:** $\mathcal{D}_{\mathrm{pop}}\leftarrow\{(\operatorname{FEAT}(\mathbf{C}_i,\mathbf{L}_{\mathrm{pop}}),y_i),(\operatorname{FEAT}(\mathbf{C}_i,\mathbf{L}_{p(i)}),y_i)\}$.
+**13:** $\mathcal{D}_{\mathrm{pop}} \leftarrow \{(\mathrm{FEAT}(\mathbf{C}_i,\mathbf{L}_{\mathrm{pop}}),y_i),(\mathrm{FEAT}(\mathbf{C}_i,\mathbf{L}_{p(i)}),y_i)\}$.
 
-**14:** $\mathcal{D}_{d}\leftarrow\{(\operatorname{FEAT}(\mathbf{C}_i^{d},\mathbf{L}_{\mathrm{pop}}^{d}),y_i),(\operatorname{FEAT}(\mathbf{C}_i^{d},\mathbf{L}_{p(i)}^{d}),y_i)\}$.
+**14:** $\mathcal{D}_d \leftarrow \{(\mathrm{FEAT}(\mathbf{C}_i^d,\mathbf{L}_{\mathrm{pop}}^d),y_i),(\mathrm{FEAT}(\mathbf{C}_i^d,\mathbf{L}_{p(i)}^d),y_i)\}$.
 
 **15:** **Congruence augmentation:** fresh $\mathbf{A}$ per window and per copy.
 
@@ -162,11 +175,11 @@ with $\sigma_g=0.5$, $\sigma_m=0.15$, and $\mathbf{R}$ denoting the adjacency ma
 
 **18:** &emsp;&emsp;Draw $\boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0},\mathbf{I}_8)$, $\mathbf{E}\sim\mathcal{N}(\mathbf{0},\mathbf{I}_{8\times8})$.
 
-**19:** &emsp;&emsp;$\mathbf{A}\leftarrow\operatorname{diag}(\exp(\sigma_g\boldsymbol{\varepsilon}))(\mathbf{I}+\sigma_m(\mathbf{R}\odot\mathbf{E}))$.
+**19:** &emsp;&emsp;$\mathbf{A}\leftarrow\mathrm{diag}(\exp(\sigma_g\boldsymbol{\varepsilon}))(\mathbf{I}+\sigma_m(\mathbf{R}\odot\mathbf{E}))$.
 
-**20:** &emsp;&emsp;$\mathcal{D}_{\mathrm{pop}}\leftarrow\mathcal{D}_{\mathrm{pop}}\cup\{(\operatorname{FEAT}(\mathbf{A}\mathbf{C}_i\mathbf{A}^{\top},\mathbf{L}_{\mathrm{pop}}),y_i)\}$.
+**20:** &emsp;&emsp;$\mathcal{D}_{\mathrm{pop}}\leftarrow\mathcal{D}_{\mathrm{pop}}\cup\{(\mathrm{FEAT}(\mathbf{A}\mathbf{C}_i\mathbf{A}^{\top},\mathbf{L}_{\mathrm{pop}}),y_i)\}$.
 
-**21:** &emsp;&emsp;$\mathcal{D}_{d}\leftarrow\mathcal{D}_{d}\cup\{(\operatorname{FEAT}(\operatorname{normalise}(\mathbf{A}\mathbf{C}_i^{d}\mathbf{A}^{\top}),\mathbf{L}_{\mathrm{pop}}^{d}),y_i)\}$.
+**21:** &emsp;&emsp;$\mathcal{D}_d\leftarrow\mathcal{D}_d\cup\{(\mathrm{FEAT}(\mathrm{normalise}(\mathbf{A}\mathbf{C}_i^d\mathbf{A}^{\top}),\mathbf{L}_{\mathrm{pop}}^d),y_i)\}$.
 
 **22:** &emsp;**end for**
 
@@ -174,16 +187,15 @@ with $\sigma_g=0.5$, $\sigma_m=0.15$, and $\mathbf{R}$ denoting the adjacency ma
 
 **24:** Train $f_1$: class-balanced LightGBM on $\mathcal{D}_{\mathrm{pop}}$, $n_a=4$.
 
-**25:** Train $f_2$: MLP $108$–$256$–$128$–$6$, mixup $\lambda\sim\operatorname{Beta}(0.4,0.4)$, three seeds on $\mathcal{D}_{\mathrm{pop}}$, $n_a=2$.
+**25:** Train $f_2$: MLP $108$–$256$–$128$–$6$, mixup $\lambda\sim\mathrm{Beta}(0.4,0.4)$, three seeds on $\mathcal{D}_{\mathrm{pop}}$, $n_a=2$.
 
 **26:** Train $f_3$: MLP $108$–$256$–$128$–$6$, dropout, three seeds on $\mathcal{D}_{\mathrm{pop}}$, $n_a=2$.
 
-**27:** Train $f_4$: class-balanced LightGBM on $\mathcal{D}_{d}$, $n_a=2$.
+**27:** Train $f_4$: class-balanced LightGBM on $\mathcal{D}_d$, $n_a=2$.
 
 **28:** Export weights as NumPy arrays and LightGBM models as text files.
 
 ---
-
 ### Algorithm 2: Live model, inference (Notebook 2)
 
 ```
