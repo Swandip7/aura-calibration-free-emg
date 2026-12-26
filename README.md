@@ -51,33 +51,62 @@ This repository contains two models:
 
 ## 3. Notation
 
-A window is resampled to $N = 328$ samples over 1.4 s ($f_s \approx 234$ Hz) and mean-centred per channel, giving
-$\mathbf X \in \mathbb R^{N \times 8}$. For $b \in \{[20,45],[45,75],[75,105]\}$ Hz let $\mathbf X_b$ be the zero-phase
-4th-order Butterworth band-passed signal. The shrinkage covariance is
+A window is resampled to \(N=328\) samples over 1.4 s (\(f_s\approx234\) Hz) and mean-centred per channel, giving \(\mathbf{X}\in\mathbb{R}^{N\times8}\). For \(b\in\{[20,45],[45,75],[75,105]\}\) Hz, let \(\mathbf{X}_b\) denote the zero-phase, fourth-order Butterworth band-passed signal. The shrinkage covariance is
 
-$$
-\mathbf C_b = \frac1N \mathbf X_b^\top \mathbf X_b + \epsilon\,\frac{\operatorname{tr}(\cdot)}{8}\,\mathbf I, \qquad \epsilon = 10^{-3}.
-$$
+\[
+\mathbf{C}_b=
+\frac{1}{N}\mathbf{X}_b^\top\mathbf{X}_b+
+\epsilon\frac{\operatorname{tr}(\mathbf{X}_b^\top\mathbf{X}_b/N)}{8}\mathbf{I},
+\qquad \epsilon=10^{-3}.
+\]
 
-For a reference $\bar{\mathbf L}_b$ (a mean of matrix logarithms), the tangent-space feature is
+For a reference matrix \(\bar{\mathbf{L}}_b\) (a mean of matrix logarithms), the tangent-space feature is
 
-$$
-\phi_b(\mathbf C) = \operatorname{vech}_{\sqrt2}\!\Big(\log\big(e^{-\bar{\mathbf L}_b/2}\,\mathbf C\,e^{-\bar{\mathbf L}_b/2}\big)\Big) \in \mathbb R^{36},
-\qquad \boldsymbol\phi = [\phi_1,\phi_2,\phi_3] \in \mathbb R^{108}.
-$$
+\[
+\boldsymbol{\phi}_b(\mathbf{C})=
+\operatorname{vech}_{\sqrt{2}}
+\left[
+\log\left(
+e^{-\bar{\mathbf{L}}_b/2}
+\mathbf{C}
+e^{-\bar{\mathbf{L}}_b/2}
+\right)
+\right]\in\mathbb{R}^{36},
+\]
 
-$\operatorname{vech}_{\sqrt2}$ keeps the upper triangle and multiplies off-diagonal entries by $\sqrt2$ (Frobenius-norm preserving).
+\[
+\boldsymbol{\phi}=
+[\boldsymbol{\phi}_1,\boldsymbol{\phi}_2,\boldsymbol{\phi}_3]
+\in\mathbb{R}^{108}.
+\]
 
-**Congruence augmentation.** Filtering is linear, so mixing the channels, $\mathbf x \mapsto \mathbf A\mathbf x$, changes the covariance as
-$\mathbf C_b \mapsto \mathbf A\mathbf C_b\mathbf A^\top$. A different electrode placement or skin impedance is modelled as
+Here, \(\operatorname{vech}_{\sqrt{2}}\) retains the upper triangular entries of a symmetric matrix and multiplies off-diagonal entries by \(\sqrt{2}\), preserving the Frobenius norm.
 
-$$
-\mathbf A = \operatorname{diag}\!\big(e^{\sigma_g \boldsymbol\varepsilon}\big)\big(\mathbf I + \sigma_m\, \mathbf R \odot \mathbf E\big),
-\qquad \varepsilon_c,\,E_{cd} \sim \mathcal N(0,1),
-$$
+**Congruence augmentation.** Filtering is linear, so channel mixing, \(\mathbf{x}\mapsto\mathbf{A}\mathbf{x}\), transforms the covariance according to
 
-with $\sigma_g = 0.5$, $\sigma_m = 0.15$, and $\mathbf R$ the adjacency of the 8-electrode ring.
+\[
+\mathbf{C}_b\mapsto
+\mathbf{A}\mathbf{C}_b\mathbf{A}^{\top}.
+\]
 
+Variations in electrode placement and skin impedance are simulated using
+
+\[
+\mathbf{A}=
+\operatorname{diag}\left(
+e^{\sigma_g\boldsymbol{\varepsilon}}
+\right)
+\left(
+\mathbf{I}+
+\sigma_m\mathbf{R}\odot\mathbf{E}
+\right),
+\]
+
+\[
+\varepsilon_c,E_{cd}\sim\mathcal{N}(0,1),
+\]
+
+with \(\sigma_g=0.5\), \(\sigma_m=0.15\), and \(\mathbf{R}\) denoting the adjacency matrix of the eight-electrode ring.
 ## 4. Algorithms
 
 ### Algorithm 1: Live model, training (Notebook 2)
