@@ -56,15 +56,14 @@ A window is resampled to $N=328$ samples over 1.4 s ($f_s\approx234$ Hz) and mea
 The sample covariance and its shrinkage-regularised version are
 
 $$
-\mathbf{S}_b=\frac{1}{N}\mathbf{X}_b^\top\mathbf{X}_b,
+\mathbf{S}_b = \frac{1}{N}\mathbf{X}_b^\top\mathbf{X}_b
 $$
 
 $$
-\mathbf{C}_b=
-\mathbf{S}_b+
+\mathbf{C}_b =
+\mathbf{S}_b +
 \epsilon\frac{\mathrm{tr}(\mathbf{S}_b)}{8}\mathbf{I},
-\qquad
-\epsilon=10^{-3}.
+\qquad \epsilon=10^{-3}.
 $$
 
 For a reference matrix $\bar{\mathbf{L}}_b$, defined as the mean of matrix logarithms, the tangent-space feature is
