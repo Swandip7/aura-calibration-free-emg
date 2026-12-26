@@ -51,19 +51,20 @@ This repository contains two models:
 
 ## 3. Notation
 
-A window is resampled to $N=328$ samples over 1.4 s ($f_s\approx234$ Hz) and mean-centred per channel, giving $\mathbf{X}\in\mathbb{R}^{N\times8}$. For the three frequency bands $[20,45]$, $[45,75]$, and $[75,105]$ Hz, let $\mathbf{X}_b$ denote the zero-phase, fourth-order Butterworth band-passed signal.
+A window is resampled to $N=328$ samples over 1.4 s ($f_s\approx234.3$ Hz) and mean-centred per channel, giving $\mathbf{X}\in\mathbb{R}^{N\times8}$. For the three frequency bands $[20,45]$, $[45,75]$, and $[75,105]$ Hz, let $\mathbf{X}_b$ denote the zero-phase, fourth-order Butterworth band-passed signal.
 
 The sample covariance and its shrinkage-regularised version are
 
 $$
-\mathbf{S}_b = \frac{1}{N}\mathbf{X}_b^\top\mathbf{X}_b
+\mathbf{S}_b=\frac{1}{N}\mathbf{X}_b^\top\mathbf{X}_b,
 $$
 
 $$
-\mathbf{C}_b =
-\mathbf{S}_b +
+\mathbf{C}_b=
+\mathbf{S}_b+
 \epsilon\frac{\mathrm{tr}(\mathbf{S}_b)}{8}\mathbf{I},
-\qquad \epsilon=10^{-3}.
+\qquad
+\epsilon=10^{-3}.
 $$
 
 For a reference matrix $\bar{\mathbf{L}}_b$, defined as the mean of matrix logarithms, the tangent-space feature is
