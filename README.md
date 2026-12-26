@@ -1,4 +1,4 @@
-# Aura Calibration-Free EMG: Tangent-Space Models and Congruence Augmentation
+# Aura Calibration-Free EMG: Riemannian Tangent-Space Models and Congruence Augmentation
 
 **5th place in the live test on the PiEEG Aura wristband (macro-F1 0.234, 89/330 correct; chance 0.167).**
 Single-window, EMG-only, CPU model with no calibration, built for the Kaggle competition
