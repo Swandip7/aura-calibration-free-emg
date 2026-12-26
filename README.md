@@ -1,0 +1,244 @@
+# Aura Calibration-Free EMG: Tangent-Space Models and Congruence Augmentation
+
+**5th place in the live test on the PiEEG Aura wristband (macro-F1 0.234, 89/330 correct; chance 0.167).**
+Single-window, EMG-only, CPU model with no calibration, built for the Kaggle competition
+[Aura: Calibration-Free EMG Challenge](https://www.kaggle.com/competitions/vr-calibration-free-emg-challenge-pieeg).
+
+Author: Swandip Singha
+
+![Pipeline](figures/pipeline.png)
+
+## 1. Summary
+
+The task is to recognise six hand gestures (rest, fist, open, pinch, point, thumb-up) from 1.4 s windows of 8-channel
+surface EMG, on people the model has never seen, with no calibration.
+
+This repository contains two models:
+
+| | Notebook 1: leaderboard model | Notebook 2: live model (submitted) |
+|---|---|---|
+| Inputs | 8 EMG + 6 IMU channels | **8 EMG channels only** |
+| Statistics | **per test file** (allowed for the leaderboard) | **none, fixed reference, one window at a time** |
+| External models | TabICL, NVIDIA Kumo Tabular (no fine-tuning) | **none** |
+| Offline score | CV macro-F1 0.758 (0.794 with refinement), public LB `[public LB score]` | CV macro-F1 ≈ 0.65 (class-balanced, participant-grouped) |
+| Live test | cannot run live | **0.234 (5th of 14)** |
+| Inference | GPU, internet, whole test file | CPU, offline, ~8 ms per window, NumPy + SciPy + LightGBM |
+
+**Findings**
+1. Mapping each window to the Riemannian tangent space with a **fixed population reference**, and training with
+   **simulated users (congruence augmentation)**, was the only change that gave a consistent gain.
+2. Offline scores of about 0.65 to 0.7 fell to about 0.23 to 0.27 for every live entrant. The gap is the main result.
+   See section 6.
+
+## 2. Compliance statement
+
+- Only the v2 train and v2 test files were used. No v1 data and no external datasets.
+- No class counts, proportions, quotas, priors, equal-count or Hungarian assignment, action order or IDs. Predictions are plain `argmax`.
+- The `test_3` / `train_23` overlap was not used.
+- **Notebook 1:** uses per-file statistics from each test file's own unlabelled inputs (permitted by the host for the leaderboard),
+  IMU features, and two pretrained in-context models, TabICL (`tabicl==2.2.0`, BSD-3-Clause) and NVIDIA Kumo Tabular large
+  (`structured-data-models==0.3.0`, OpenMDW-1.1). Neither was fine-tuned.
+- **Notebook 2 (live):** each window is classified independently. No per-file statistics, calibration, warm-up or state.
+  EMG only. No external models or data. No per-class bias. References are fixed from the 28 training recordings.
+
+## 3. Notation
+
+A window is resampled to $N = 328$ samples over 1.4 s ($f_s \approx 234$ Hz) and mean-centred per channel, giving
+$\mathbf X \in \mathbb R^{N \times 8}$. For $b \in \{[20,45],[45,75],[75,105]\}$ Hz let $\mathbf X_b$ be the zero-phase
+4th-order Butterworth band-passed signal. The shrinkage covariance is
+
+$$
+\mathbf C_b = \frac1N \mathbf X_b^\top \mathbf X_b + \epsilon\,\frac{\operatorname{tr}(\cdot)}{8}\,\mathbf I, \qquad \epsilon = 10^{-3}.
+$$
+
+For a reference $\bar{\mathbf L}_b$ (a mean of matrix logarithms), the tangent-space feature is
+
+$$
+\phi_b(\mathbf C) = \operatorname{vech}_{\sqrt2}\!\Big(\log\big(e^{-\bar{\mathbf L}_b/2}\,\mathbf C\,e^{-\bar{\mathbf L}_b/2}\big)\Big) \in \mathbb R^{36},
+\qquad \boldsymbol\phi = [\phi_1,\phi_2,\phi_3] \in \mathbb R^{108}.
+$$
+
+$\operatorname{vech}_{\sqrt2}$ keeps the upper triangle and multiplies off-diagonal entries by $\sqrt2$ (Frobenius-norm preserving).
+
+**Congruence augmentation.** Filtering is linear, so mixing the channels, $\mathbf x \mapsto \mathbf A\mathbf x$, changes the covariance as
+$\mathbf C_b \mapsto \mathbf A\mathbf C_b\mathbf A^\top$. A different electrode placement or skin impedance is modelled as
+
+$$
+\mathbf A = \operatorname{diag}\!\big(e^{\sigma_g \boldsymbol\varepsilon}\big)\big(\mathbf I + \sigma_m\, \mathbf R \odot \mathbf E\big),
+\qquad \varepsilon_c,\,E_{cd} \sim \mathcal N(0,1),
+$$
+
+with $\sigma_g = 0.5$, $\sigma_m = 0.15$, and $\mathbf R$ the adjacency of the 8-electrode ring.
+
+## 4. Algorithms
+
+### Algorithm 1: Live model, training (Notebook 2)
+
+```
+Input : training windows {X_i}, labels y_i, recording id p(i); hyper-parameters sigma_g, sigma_m
+Output: reference L_pop, L_pop^d ; four trained members f1..f4
+
+ 1  for each window i:
+ 2      C_i[b]      <- shrinkage covariance of band b over the whole window              (b = 1..3)
+ 3      Cd_i[s][b]  <- shrinkage covariance of temporal sub-window s, band b             (s = 1..3)
+ 4      Cd_i        <- Cd_i / sum_{s,b} trace(Cd_i[s][b])
+ 5  for each recording p:
+ 6      Lp[b]  <- mean over windows i in p of log C_i[b]                                 (no labels)
+ 7      Lpd    <- mean over windows i in p of log Cd_i
+ 8  L_pop  <- mean over p of Lp ;  L_pop^d <- mean over p of Lpd                         (fixed population references)
+ 9  function FEAT(C, L): return vech_sqrt2( log( exp(-L/2) C exp(-L/2) ) ) for each band
+10  # reference dropout: every window is used with BOTH references
+11  D_pop <- { (FEAT(C_i, L_pop), y_i), (FEAT(C_i, L_p(i)), y_i) }
+12  D_d   <- { (FEAT(Cd_i, L_pop^d), y_i), (FEAT(Cd_i, L_p(i)^d), y_i) }
+13  # congruence augmentation (simulated users): fresh A per window and per copy
+14  repeat n_a times:
+15      for each window i:
+16          draw eps ~ N(0, I_8), E ~ N(0, I_8x8)
+17          A <- diag(exp(sigma_g * eps)) (I + sigma_m * (R ⊙ E))
+18          D_pop <- D_pop ∪ { (FEAT(A C_i A^T, L_pop), y_i) }
+19          D_d   <- D_d   ∪ { (FEAT(normalise(A Cd_i A^T), L_pop^d), y_i) }
+20  f1 <- LightGBM (class-balanced)                  on D_pop    # n_a = 4
+21  f2 <- MLP 108-256-128-6, mixup lambda ~ Beta(.4,.4), 3 seeds on D_pop    # n_a = 2
+22  f3 <- MLP 108-256-128-6, dropout, 3 seeds        on D_pop    # n_a = 2
+23  f4 <- LightGBM (class-balanced)                  on D_d      # n_a = 2
+24  export weights as NumPy arrays and LightGBM text files
+```
+
+### Algorithm 2: Live model, inference (Notebook 2)
+
+```
+Input : one window (n x 8), fixed L_pop, L_pop^d, members f1..f4
+Output: gesture label
+
+ 1  X  <- resample to 328 samples ; subtract per-channel mean
+ 2  C  <- band covariances of X ;  Cd <- normalised sub-window covariances of X
+ 3  x_pop <- FEAT(C, L_pop) ;  x_d <- FEAT(Cd, L_pop^d)
+ 4  l1 <- log f1(x_pop) ; l2 <- log f2(x_pop) ; l3 <- log f3(x_pop) ; l4 <- log f4(x_d)
+ 5  l  <- (l1 + l2 + l3 + l4) / 4
+ 6  return argmax_k l_k
+```
+Nothing depends on any other window. Latency is about 8 ms on CPU.
+
+### Algorithm 3: Leaderboard model (Notebook 1, per-file statistics)
+
+```
+Input : training windows with labels and recording ids ; test files {f}
+Output: label for every test window
+
+ 1  for each window: compute band covariances C_i[b] and 14 IMU features z_i
+ 2  training reference  L_p[b] <- mean over windows in recording p of log C_i[b]          (no labels)
+ 3  test reference      L_f[b] <- mean over the windows of test file f of log C_i[b]      (unlabelled, per file)
+ 4  x_i <- [ FEAT(C_i, L_ref), z_i ]                          # L_ref = L_p (train) or L_f (test)   -> 122 features
+ 5  CNN : 14-channel input = 8 EMG channels whitened by the broadband covariance of the recording/file (own
+          statistics) + 6 scaled IMU channels ; random crops, channel-gain jitter,
+          random orthogonal rotation Q = exp(S - S^T) of the EMG channels ; 10 seeds, 3-crop test average
+ 6  TabICL : 6000 random training rows as context ; Kumo Tabular large : 3000 rows as context ; no fine-tuning
+ 7  l_i <- mean of the log-probabilities of CNN, TabICL, Kumo            # equal weights from nested hill-climbing
+ 8  [variant B only] per-file soft refinement:
+        u_i <- 12 PCA axes of the standardised features of file f
+        q_i <- softmax(l_i)
+        repeat 3 times:
+            mu_k <- sum_i q_ik u_i / sum_i q_ik ;  Sigma <- shrunk weighted covariance of (u_i - mu_k)
+            q_i  <- softmax( l_i - (beta/2) (u_i - mu_k)^T Sigma^-1 (u_i - mu_k) ),  beta = 0.5
+        l_i <- log q_i
+ 9  return argmax_k l_ik
+```
+Submitted file: `[A: blend only  /  B: with refinement]`. Participant-grouped 7-fold CV macro-F1: A = 0.758, B = 0.794.
+This model needs a whole test file, a GPU and internet access, so it could not be used in the live test.
+
+## 5. Results
+
+### Offline (participant-grouped 7-fold CV, 28 recordings, class-balanced macro-F1)
+
+| Setting | Macro-F1 |
+|---|---|
+| LightGBM, tangent features, fixed reference | 0.59 |
+| + congruence augmentation (4 copies) | **0.63 to 0.64** |
+| Mixup MLP, with and without augmentation | 0.63 → 0.65 |
+| Final 4-member mean blend | ≈ 0.65 to 0.66 |
+
+Augmentation strength sweep for LightGBM ($\sigma_g$ / $\sigma_m$ and copies): 0.35/0.10 → 0.631, 0.5/0.15 → 0.634 (0.643 with 4 copies),
+0.7/0.20 → 0.635, 0.9/0.30 → 0.619. Run-to-run seed noise was about ±0.015, so I treated smaller differences as unproven.
+
+### Live test (host protocol: 2 unseen testers, 11 sessions, 330 trials, no calibration)
+
+| Rank | Participant | Macro-F1 | Correct / 330 |
+|---|---|---|---|
+| 1 | Anthoneo | 0.273 | 95 |
+| 4 | Omer | 0.238 | 95 |
+| **5** | **Swandip (this repository)** | **0.234** | **89** |
+| 14 models were tested live; chance = 0.167 | | | |
+
+With 330 trials the standard error of accuracy near 27% is about 2.4 percentage points (95% interval about ±4.8), and the
+trials come from only two people. Ranks 3 to 7 (macro-F1 0.211 to 0.240) are therefore **statistically indistinguishable**.
+
+## 6. The offline-to-live gap
+
+Offline scores of 0.65 to 0.7 became 0.23 to 0.27 live for the top models. My reading:
+- **Only two testers.** The live score mostly reflects how those two people wear the band.
+- **A fixed reference cannot absorb a new arm shape.** Per-file re-centring gained about +0.10 offline, but it needs the whole recording
+  and is impossible when each window arrives alone.
+- **Weak classes.** The host reports pinch (6%) and fist (16%) as hardest and rest (60%) as easiest, averaged over all models.
+- **Mismatch with the CV protocol.** The CV scored class-balanced draws from guided segments, while the live test scores a different set of people and hardware conditions.
+
+## 7. Negative results (about 60 experiments, same CV and paired bootstrap)
+
+| Idea | Result |
+|---|---|
+| Hand-crafted time, frequency and time-frequency features (≈550 dims) | 0.30 to 0.47 alone, no gain in any stack |
+| Gain-invariant correlation features | 0.49 to 0.56 |
+| Invariance-based feature selection / nuisance-subspace removal | 0.56 to 0.59 / 0.37 to 0.45 |
+| Learned (instead of random) congruence shifts | 0.57 vs 0.64, although one congruence per user explains ~77% of between-user class-mean dispersion |
+| Raw-waveform CNNs (EEGNet, U-Net, TCN, transformer, SE-BioNet) | 0.30 to 0.44 |
+| Pretrained TabICL on single windows | 0.58 vs 0.64, ~33 s per window on 4 CPU cores |
+| Optical hand pose as auxiliary target | pose predictable across users (r ≈ 0.5 to 0.7) but no classification gain |
+| Optical-agreement label cleaning | −0.02 (the tracker is least reliable for pinch) |
+| All-position training windows, extra rest windows, electrode roll, per-class bias | no gain or small loss |
+| XGBoost, CatBoost, more than four members | no gain over the four-member blend |
+
+A five-family stack gained about +0.02 on the folds used to choose it. A confirmation on a fresh participant split was not
+completed, so it was not shipped.
+
+## 8. Repository structure
+
+```
+.
+├── README.md
+├── figures/pipeline.png
+├── notebook1_leaderboard.ipynb     # IMU + per-file statistics (not usable live)
+├── notebook2_live_model.ipynb      # single-window EMG-only model
+└── live_model/
+    ├── aura_single_window.py       # predict(window) -> gesture
+    ├── aura_weights.npz
+    ├── aura_meta.json
+    ├── aura_Tpop_lgb.txt
+    ├── aura_Td_lgb.txt
+    └── requirements.txt
+```
+
+## 9. Usage (live model)
+
+```bash
+pip install -r live_model/requirements.txt     # numpy==2.1.3, scipy==1.16.3, lightgbm==4.6.0 (Python 3.11+)
+```
+```python
+import numpy as np
+from aura_single_window import predict
+window = np.load("window.npy")                 # (n, 8) or (8, n): one 1.4 s window, 8 EMG channels, mean-centred
+print(predict(window))                         # rest | fist | open | pinch | point | thumb-up
+```
+The package uses CPU only, needs no internet and no pickle, and a window of any length is resampled to 328 samples.
+It assumes the competition's v2 sampling rate and electrode order.
+
+## 10. Links
+
+- Notebook 1, leaderboard model: `[link]`
+- Notebook 2, live model: `[link]`
+- Competition: https://www.kaggle.com/competitions/vr-calibration-free-emg-challenge-pieeg
+
+## References
+
+1. A. Barachant, S. Bonnet, M. Congedo, C. Jutten. Multiclass brain–computer interface classification by Riemannian geometry. *IEEE Trans. Biomed. Eng.* 59(4), 2012.
+2. V. Arsigny, P. Fillard, X. Pennec, N. Ayache. Geometric means in a novel vector space structure on symmetric positive-definite matrices. *SIAM J. Matrix Anal. Appl.* 29(1), 2007.
+3. H. Zhang, M. Cissé, Y. Dauphin, D. Lopez-Paz. mixup: Beyond empirical risk minimization. *ICLR*, 2018.
+4. G. Ke et al. LightGBM: A highly efficient gradient boosting decision tree. *NeurIPS*, 2017.
