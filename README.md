@@ -1,15 +1,14 @@
 # Aura Calibration-Free EMG: Riemannian Tangent-Space Models and Congruence Augmentation
 
 **5th place in the live test on the PiEEG Aura wristband (macro-F1 0.234, 89/330 correct; chance 0.167).**
-Competition Statistics
 
-930 Entrants
+## Competition Statistics
 
-474 Participants
-
-458 Teams
-
-5,560 Submissions
+- **930** Entrants
+- **474** Participants
+- **458** Teams
+- **5,560** Submissions
+- **14** Models tested in the live hardware evaluation
 
 14 Models tested in the live hardware evaluation
 Single-window, EMG-only, CPU model with no calibration, built for the Kaggle competition
