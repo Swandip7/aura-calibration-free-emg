@@ -1,0 +1,1 @@
+{"classes": ["fist", "open", "pinch", "point", "rest", "thumb-up"], "members": [{"name": "Tpop_lgb", "feat": "Tpop", "kind": "lgb"}, {"name": "Tpop_mix", "feat": "Tpop", "kind": "mlp", "nseed": 3, "nlayers": 3}, {"name": "Tpop_gmlp", "feat": "Tpop", "kind": "mlp", "nseed": 3, "nlayers": 3}, {"name": "Td_lgb", "feat": "Td", "kind": "lgb"}]}
