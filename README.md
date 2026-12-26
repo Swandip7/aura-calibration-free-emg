@@ -118,37 +118,71 @@ $$
 with $\sigma_g=0.5$, $\sigma_m=0.15$, and $\mathbf{R}$ denoting the adjacency matrix of the eight-electrode ring.
 ## 4. Algorithms
 
-### Algorithm 1: Live model, training (Notebook 2)
+### Algorithm 1. Training of the Live Model (Notebook 2)
 
-```
-Input : training windows {X_i}, labels y_i, recording id p(i); hyper-parameters sigma_g, sigma_m
-Output: reference L_pop, L_pop^d ; four trained members f1..f4
+**Input:** Training windows $\{\mathbf{X}_i\}$, labels $y_i$, recording IDs $p(i)$; hyperparameters $\sigma_g,\sigma_m$.
 
- 1  for each window i:
- 2      C_i[b]      <- shrinkage covariance of band b over the whole window              (b = 1..3)
- 3      Cd_i[s][b]  <- shrinkage covariance of temporal sub-window s, band b             (s = 1..3)
- 4      Cd_i        <- Cd_i / sum_{s,b} trace(Cd_i[s][b])
- 5  for each recording p:
- 6      Lp[b]  <- mean over windows i in p of log C_i[b]                                 (no labels)
- 7      Lpd    <- mean over windows i in p of log Cd_i
- 8  L_pop  <- mean over p of Lp ;  L_pop^d <- mean over p of Lpd                         (fixed population references)
- 9  function FEAT(C, L): return vech_sqrt2( log( exp(-L/2) C exp(-L/2) ) ) for each band
-10  # reference dropout: every window is used with BOTH references
-11  D_pop <- { (FEAT(C_i, L_pop), y_i), (FEAT(C_i, L_p(i)), y_i) }
-12  D_d   <- { (FEAT(Cd_i, L_pop^d), y_i), (FEAT(Cd_i, L_p(i)^d), y_i) }
-13  # congruence augmentation (simulated users): fresh A per window and per copy
-14  repeat n_a times:
-15      for each window i:
-16          draw eps ~ N(0, I_8), E ~ N(0, I_8x8)
-17          A <- diag(exp(sigma_g * eps)) (I + sigma_m * (R ⊙ E))
-18          D_pop <- D_pop ∪ { (FEAT(A C_i A^T, L_pop), y_i) }
-19          D_d   <- D_d   ∪ { (FEAT(normalise(A Cd_i A^T), L_pop^d), y_i) }
-20  f1 <- LightGBM (class-balanced)                  on D_pop    # n_a = 4
-21  f2 <- MLP 108-256-128-6, mixup lambda ~ Beta(.4,.4), 3 seeds on D_pop    # n_a = 2
-22  f3 <- MLP 108-256-128-6, dropout, 3 seeds        on D_pop    # n_a = 2
-23  f4 <- LightGBM (class-balanced)                  on D_d      # n_a = 2
-24  export weights as NumPy arrays and LightGBM text files
-```
+**Output:** References $\mathbf{L}_{\mathrm{pop}},\mathbf{L}_{\mathrm{pop}}^d$; four trained members $f_1,\ldots,f_4$.
+
+---
+
+**1:** **for** each window $i$ **do**
+
+**2:** $\mathbf{C}_i^{(b)} \leftarrow$ shrinkage covariance of band $b$ over the whole window, $b=1,\ldots,3$.
+
+**3:** $\mathbf{C}_{i}^{d}[s][b] \leftarrow$ shrinkage covariance of temporal sub-window $s$, band $b$, $s=1,\ldots,3$.
+
+**4:** $\mathbf{C}_{i}^{d} \leftarrow \mathbf{C}_{i}^{d}/\sum_{s,b}\operatorname{tr}(\mathbf{C}_{i}^{d}[s][b])$.
+
+**5:** **end for**
+
+**6:** **for** each recording $p$ **do**
+
+**7:** $\mathbf{L}_{p}^{(b)} \leftarrow$ mean over windows $i\in p$ of $\log \mathbf{C}_i^{(b)}$ (no labels).
+
+**8:** $\mathbf{L}_{p}^{d} \leftarrow$ mean over windows $i\in p$ of $\log \mathbf{C}_i^{d}$.
+
+**9:** **end for**
+
+**10:** $\mathbf{L}_{\mathrm{pop}}\leftarrow$ mean over $p$ of $\mathbf{L}_p$; $\quad \mathbf{L}_{\mathrm{pop}}^d\leftarrow$ mean over $p$ of $\mathbf{L}_p^d$ (fixed population references).
+
+**11:** **Define** $\operatorname{FEAT}(\mathbf{C},\mathbf{L})=\operatorname{vech}_{\sqrt{2}}\left(\log\left(e^{-\mathbf{L}/2}\mathbf{C}e^{-\mathbf{L}/2}\right)\right)$ for each band.
+
+**12:** **Reference dropout:** every window is used with both references.
+
+**13:** $\mathcal{D}_{\mathrm{pop}}\leftarrow\{(\operatorname{FEAT}(\mathbf{C}_i,\mathbf{L}_{\mathrm{pop}}),y_i),(\operatorname{FEAT}(\mathbf{C}_i,\mathbf{L}_{p(i)}),y_i)\}$.
+
+**14:** $\mathcal{D}_{d}\leftarrow\{(\operatorname{FEAT}(\mathbf{C}_i^{d},\mathbf{L}_{\mathrm{pop}}^{d}),y_i),(\operatorname{FEAT}(\mathbf{C}_i^{d},\mathbf{L}_{p(i)}^{d}),y_i)\}$.
+
+**15:** **Congruence augmentation:** fresh $\mathbf{A}$ per window and per copy.
+
+**16:** **for** $n_a$ augmentation copies **do**
+
+**17:** &emsp;**for** each window $i$ **do**
+
+**18:** &emsp;&emsp;Draw $\boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0},\mathbf{I}_8)$, $\mathbf{E}\sim\mathcal{N}(\mathbf{0},\mathbf{I}_{8\times8})$.
+
+**19:** &emsp;&emsp;$\mathbf{A}\leftarrow\operatorname{diag}(\exp(\sigma_g\boldsymbol{\varepsilon}))(\mathbf{I}+\sigma_m(\mathbf{R}\odot\mathbf{E}))$.
+
+**20:** &emsp;&emsp;$\mathcal{D}_{\mathrm{pop}}\leftarrow\mathcal{D}_{\mathrm{pop}}\cup\{(\operatorname{FEAT}(\mathbf{A}\mathbf{C}_i\mathbf{A}^{\top},\mathbf{L}_{\mathrm{pop}}),y_i)\}$.
+
+**21:** &emsp;&emsp;$\mathcal{D}_{d}\leftarrow\mathcal{D}_{d}\cup\{(\operatorname{FEAT}(\operatorname{normalise}(\mathbf{A}\mathbf{C}_i^{d}\mathbf{A}^{\top}),\mathbf{L}_{\mathrm{pop}}^{d}),y_i)\}$.
+
+**22:** &emsp;**end for**
+
+**23:** **end for**
+
+**24:** Train $f_1$: class-balanced LightGBM on $\mathcal{D}_{\mathrm{pop}}$, $n_a=4$.
+
+**25:** Train $f_2$: MLP $108$–$256$–$128$–$6$, mixup $\lambda\sim\operatorname{Beta}(0.4,0.4)$, three seeds on $\mathcal{D}_{\mathrm{pop}}$, $n_a=2$.
+
+**26:** Train $f_3$: MLP $108$–$256$–$128$–$6$, dropout, three seeds on $\mathcal{D}_{\mathrm{pop}}$, $n_a=2$.
+
+**27:** Train $f_4$: class-balanced LightGBM on $\mathcal{D}_{d}$, $n_a=2$.
+
+**28:** Export weights as NumPy arrays and LightGBM models as text files.
+
+---
 
 ### Algorithm 2: Live model, inference (Notebook 2)
 
