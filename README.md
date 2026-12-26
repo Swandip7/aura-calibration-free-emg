@@ -203,7 +203,7 @@ completed, so it was not shipped.
 ```
 .
 ├── README.md
-├── figures/pipeline.png
+├── pipeline.png
 ├── notebook1_leaderboard.ipynb     # IMU + per-file statistics (not usable live)
 ├── notebook2_live_model.ipynb      # single-window EMG-only model
 └── live_model/
