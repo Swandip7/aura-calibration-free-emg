@@ -118,84 +118,42 @@ $$
 with $\sigma_g=0.5$, $\sigma_m=0.15$, and $\mathbf{R}$ denoting the adjacency matrix of the eight-electrode ring.
 ## 4. Algorithms
 
-### Algorithm 1. Training of the Live Model (Notebook 2)
+### Algorithm 1: Live model, training (Notebook 2)
 
-**Input:** Training windows $\{\mathbf{X}_i\}$, labels $\{y_i\}$, recording IDs $p(i)$; hyperparameters $\sigma_g,\sigma_m$.
+```text
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ Algorithm 1  Live model: training (Notebook 2)
+────────────────────────────────────────────────────────────────────────────────
+ Require: training windows {Xᵢ}, labels yᵢ, recording id p(i);
+          hyper-parameters σ_g, σ_m
+ Ensure:  references L_pop, L_popᵈ; four trained members f₁, …, f₄
 
-**Output:** References $\bar{\mathbf{L}}_{\mathrm{pop}},\bar{\mathbf{L}}_{\mathrm{pop}}^d$; four trained members $f_1,\ldots,f_4$.
-
----
-
-**1:** **for** each window $i$ **do**
-
-**2:** $\mathbf{C}_i^{(b)} \leftarrow$ shrinkage covariance of band $b$ over the whole window, $b=1,\ldots,3$.
-
-**3:** $\mathbf{C}_i^d[s][b] \leftarrow$ shrinkage covariance of temporal sub-window $s$, band $b$, $s=1,\ldots,3$.
-
-**4:** $\mathbf{C}_i^d \leftarrow \mathbf{C}_i^d \big/ \sum_{s,b}\operatorname{tr}(\mathbf{C}_i^d[s][b])$.
-
-**5:** **end for**
-
-**6:** **for** each recording $p$ **do**
-
-**7:** $\mathbf{L}_p^{(b)} \leftarrow$ mean over windows $i\in p$ of $\log(\mathbf{C}_i^{(b)})$ (no labels).
-
-**8:** $\mathbf{L}_p^d \leftarrow$ mean over windows $i\in p$ of $\log(\mathbf{C}_i^d)$.
-
-**9:** **end for**
-
-**10:** $\mathbf{L}_{\mathrm{pop}} \leftarrow$ mean over $p$ of $\mathbf{L}_p$; $\quad \mathbf{L}_{\mathrm{pop}}^d \leftarrow$ mean over $p$ of $\mathbf{L}_p^d$ (fixed population references).
-
-**11:** **Define**
-
-$$
-\mathrm{FEAT}(\mathbf{C},\mathbf{L})
-=
-\mathrm{vech}_{\sqrt{2}}
-\left[
-\log\left(
-e^{-\mathbf{L}/2}\mathbf{C}e^{-\mathbf{L}/2}
-\right)
-\right]
-$$
-
-for each band.
-
-**12:** **Reference dropout:** every window is used with both references.
-
-**13:** $\mathcal{D}_{\mathrm{pop}} \leftarrow \{(\mathrm{FEAT}(\mathbf{C}_i,\mathbf{L}_{\mathrm{pop}}),y_i),(\mathrm{FEAT}(\mathbf{C}_i,\mathbf{L}_{p(i)}),y_i)\}$.
-
-**14:** $\mathcal{D}_d \leftarrow \{(\mathrm{FEAT}(\mathbf{C}_i^d,\mathbf{L}_{\mathrm{pop}}^d),y_i),(\mathrm{FEAT}(\mathbf{C}_i^d,\mathbf{L}_{p(i)}^d),y_i)\}$.
-
-**15:** **Congruence augmentation:** fresh $\mathbf{A}$ per window and per copy.
-
-**16:** **for** $n_a$ augmentation copies **do**
-
-**17:** &emsp;**for** each window $i$ **do**
-
-**18:** &emsp;&emsp;Draw $\boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0},\mathbf{I}_8)$, $\mathbf{E}\sim\mathcal{N}(\mathbf{0},\mathbf{I}_{8\times8})$.
-
-**19:** &emsp;&emsp;$\mathbf{A}\leftarrow\mathrm{diag}(\exp(\sigma_g\boldsymbol{\varepsilon}))(\mathbf{I}+\sigma_m(\mathbf{R}\odot\mathbf{E}))$.
-
-**20:** &emsp;&emsp;$\mathcal{D}_{\mathrm{pop}}\leftarrow\mathcal{D}_{\mathrm{pop}}\cup\{(\mathrm{FEAT}(\mathbf{A}\mathbf{C}_i\mathbf{A}^{\top},\mathbf{L}_{\mathrm{pop}}),y_i)\}$.
-
-**21:** &emsp;&emsp;$\mathcal{D}_d\leftarrow\mathcal{D}_d\cup\{(\mathrm{FEAT}(\mathrm{normalise}(\mathbf{A}\mathbf{C}_i^d\mathbf{A}^{\top}),\mathbf{L}_{\mathrm{pop}}^d),y_i)\}$.
-
-**22:** &emsp;**end for**
-
-**23:** **end for**
-
-**24:** Train $f_1$: class-balanced LightGBM on $\mathcal{D}_{\mathrm{pop}}$, $n_a=4$.
-
-**25:** Train $f_2$: MLP $108$–$256$–$128$–$6$, mixup $\lambda\sim\mathrm{Beta}(0.4,0.4)$, three seeds on $\mathcal{D}_{\mathrm{pop}}$, $n_a=2$.
-
-**26:** Train $f_3$: MLP $108$–$256$–$128$–$6$, dropout, three seeds on $\mathcal{D}_{\mathrm{pop}}$, $n_a=2$.
-
-**27:** Train $f_4$: class-balanced LightGBM on $\mathcal{D}_d$, $n_a=2$.
-
-**28:** Export weights as NumPy arrays and LightGBM models as text files.
-
----
+  1: for each window i do
+  2:     Cᵢ[b] ← shrinkage covariance of band b over the whole window   ▷ b = 1..3
+  3:     Cᵈᵢ[s,b] ← shrinkage covariance of temporal sub-window s, band b ▷ s = 1..3
+  4:     Cᵈᵢ ← Cᵈᵢ / Σ_{s,b} tr(Cᵈᵢ[s,b])
+  5: for each recording p do
+  6:     Lₚ[b] ← mean_{i ∈ p} log Cᵢ[b]                                ▷ no labels
+  7:     Lᵈₚ ← mean_{i ∈ p} log Cᵈᵢ
+  8: L_pop ← meanₚ Lₚ ;  L_popᵈ ← meanₚ Lᵈₚ        ▷ fixed population references
+  9: function Φ(C, L): return vech_√2( log( e^(−L/2) C e^(−L/2) ) ) for each band
+ 10: ▷ reference dropout: every window is used with BOTH references
+ 11: 𝒟_pop ← { (Φ(Cᵢ, L_pop), yᵢ), (Φ(Cᵢ, L_p(i)), yᵢ) }
+ 12: 𝒟_d ← { (Φ(Cᵈᵢ, L_popᵈ), yᵢ), (Φ(Cᵈᵢ, Lᵈ_p(i)), yᵢ) }
+ 13: ▷ congruence augmentation (simulated users): fresh A per window and per copy
+ 14: repeat n_a times
+ 15:     for each window i do
+ 16:         draw ε ~ 𝒩(0, I₈), E ~ 𝒩(0, I₈ₓ₈)
+ 17:         A ← diag(exp(σ_g ε)) (I + σ_m (R ⊙ E))
+ 18:         𝒟_pop ← 𝒟_pop ∪ { (Φ(A Cᵢ Aᵀ, L_pop), yᵢ) }
+ 19:         𝒟_d ← 𝒟_d ∪ { (Φ(normalise(A Cᵈᵢ Aᵀ), L_popᵈ), yᵢ) }
+ 20: f₁ ← LightGBM (class-balanced) on 𝒟_pop                              ▷ n_a = 4
+ 21: f₂ ← MLP 108-256-128-6, mixup λ ~ Beta(0.4, 0.4), 3 seeds on 𝒟_pop   ▷ n_a = 2
+ 22: f₃ ← MLP 108-256-128-6, dropout, 3 seeds on 𝒟_pop                    ▷ n_a = 2
+ 23: f₄ ← LightGBM (class-balanced) on 𝒟_d                                ▷ n_a = 2
+ 24: export weights as NumPy arrays and LightGBM text files
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+```
 ### Algorithm 2: Live model, inference (Notebook 2)
 
 ```
