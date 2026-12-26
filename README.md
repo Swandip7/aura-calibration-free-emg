@@ -10,7 +10,6 @@
 - **5,560** Submissions
 - **14** Models tested in the live hardware evaluation
 
-14 Models tested in the live hardware evaluation
 Single-window, EMG-only, CPU model with no calibration, built for the Kaggle competition
 [Aura: Calibration-Free EMG Challenge](https://www.kaggle.com/competitions/vr-calibration-free-emg-challenge-pieeg).
 
