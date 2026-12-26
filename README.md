@@ -6,7 +6,7 @@ Single-window, EMG-only, CPU model with no calibration, built for the Kaggle com
 
 Author: Swandip Singha
 
-![Pipeline](figures/pipeline.png)
+![Pipeline](pipeline.png)
 
 ## 1. Summary
 
