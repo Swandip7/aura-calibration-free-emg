@@ -20,7 +20,7 @@ This repository contains two models:
 | Inputs | 8 EMG + 6 IMU channels | **8 EMG channels only** |
 | Statistics | **per test file** (allowed for the leaderboard) | **none, fixed reference, one window at a time** |
 | External models | TabICL, NVIDIA Kumo Tabular (no fine-tuning) | **none** |
-| Offline score | CV macro-F1 0.758 (0.794 with refinement), public LB `[public LB score]` | CV macro-F1 ≈ 0.65 (class-balanced, participant-grouped) |
+| Offline score | CV macro-F1 0.758 (0.794 with refinement) | CV macro-F1 ≈ 0.65 (class-balanced, participant-grouped) |
 | Inference | GPU, internet, whole test file | CPU, offline, ~8 ms per window, NumPy + SciPy + LightGBM |
 
 **Findings**
