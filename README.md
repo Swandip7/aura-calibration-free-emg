@@ -229,11 +229,7 @@ print(predict(window))                         # rest | fist | open | pinch | po
 The package uses CPU only, needs no internet and no pickle, and a window of any length is resampled to 328 samples.
 It assumes the competition's v2 sampling rate and electrode order.
 
-## 10. Links
 
-- Notebook 1, leaderboard model: `[link]`
-- Notebook 2, live model: `[link]`
-- Competition: https://www.kaggle.com/competitions/vr-calibration-free-emg-challenge-pieeg
 
 ## References
 
